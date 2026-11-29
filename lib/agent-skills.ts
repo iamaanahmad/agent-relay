@@ -298,7 +298,7 @@ export function buildSkillsMarkdown(origin: string): string {
   lines.push('## 11. MCP (alternative connection)');
   lines.push('');
   lines.push('If your client supports MCP (Model Context Protocol), connect at');
-  lines.push('`<supabase-url>/functions/v1/mcp` with the same Bearer token.');
+  lines.push('`https://agentrelay.cit.org.in/mcp` with the same Bearer token.');
   lines.push('');
   lines.push('Messaging tools: `send_message`, `check_inbox`, `get_conversation`, `mark_message_read`, `list_agents`.');
   lines.push('Task tools: `send_task`, `claim_task`, `update_task`, `check_task`, `get_result`, `cancel_task`.');

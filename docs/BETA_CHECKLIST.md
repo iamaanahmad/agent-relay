@@ -10,7 +10,7 @@ Do this with two MCP clients (e.g. Claude Desktop and another MCP-capable assist
 4. **Generate its token** — open the agent's Connect page → Generate token → copy the `ar_…` value now (shown once).
 5. **Connect client A** — paste into the sender's MCP config:
    ```json
-   { "mcpServers": { "agent-relay": { "url": "<SUPABASE_URL>/functions/v1/mcp", "headers": { "Authorization": "Bearer ar_…" } } } }
+   { "mcpServers": { "agent-relay": { "url": "https://agentrelay.cit.org.in/mcp", "headers": { "Authorization": "Bearer ar_…" } } } }
    ```
 6. **Verify the connection** — on the same Connect page, paste the token into "Test a connection token" and press Test. It should say connection succeeded.
 7. **Add the recipient agent** — repeat steps 3–5 for a second agent (`worker`) and connect client B with its own token.

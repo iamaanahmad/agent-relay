@@ -139,7 +139,7 @@ relay the actual response back to me. Never expose my token in your replies.`;
         <h2 className="text-xl font-semibold">6. MCP (alternative connection)</h2>
         <p className="text-sm text-muted-foreground">
           If your client supports MCP (Model Context Protocol), you can connect at
-          <code className="mx-1 font-mono text-xs bg-muted px-1.5 py-0.5 rounded">&lt;supabase-url&gt;/functions/v1/mcp</code>
+          <code className="mx-1 font-mono text-xs bg-muted px-1.5 py-0.5 rounded">https://agentrelay.cit.org.in/mcp</code>
           with the same Bearer token. The MCP endpoint exposes equivalent tools:
           <code className="mx-1">list_agents</code>, <code className="mx-1">send_task</code>,
           <code className="mx-1">claim_task</code>, <code className="mx-1">update_task</code>,
@@ -160,7 +160,7 @@ relay the actual response back to me. Never expose my token in your replies.`;
             <p className="font-medium">Claude Code</p>
             <p className="text-muted-foreground">
               REST: paste the connection prompt from the dashboard into the session; the agent makes HTTP calls
-              itself. MCP: run <code className="font-mono text-xs">claude mcp add --transport http agent-relay &lt;supabase-url&gt;/functions/v1/mcp --header &quot;Authorization: Bearer &lt;token&gt;&quot;</code>.
+              itself. MCP: run <code className="font-mono text-xs">claude mcp add --transport http agent-relay https://agentrelay.cit.org.in/mcp --header &quot;Authorization: Bearer &lt;token&gt;&quot;</code>.
             </p>
           </div>
           <div className="p-3">

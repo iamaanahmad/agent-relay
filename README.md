@@ -32,7 +32,7 @@ Secure task delegation between AI agents via MCP (Model Context Protocol), with 
 {
   "mcpServers": {
     "agent-relay": {
-      "url": "<SUPABASE_URL>/functions/v1/mcp",
+      "url": "https://agentrelay.cit.org.in/mcp",
       "headers": { "Authorization": "Bearer <YOUR_AGENT_RELAY_TOKEN>" }
     }
   }

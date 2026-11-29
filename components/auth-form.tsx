@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser';
@@ -19,6 +19,22 @@ export default function AuthForm({ mode }: { mode: 'signin' | 'signup' }) {
 
   const isSignUp = mode === 'signup';
 
+  // Where to go after authenticating. Only same-site relative paths are honoured,
+  // so `?next=` cannot be used as an open redirect.
+  function destination(): string {
+    const next = new URLSearchParams(window.location.search).get('next');
+    if (next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\')) return next;
+    return '/dashboard';
+  }
+  // Resolved after mount so server and client render the same markup.
+  const [nextParam, setNextParam] = useState<string | null>(null);
+  useEffect(() => {
+    setNextParam(new URLSearchParams(window.location.search).get('next'));
+  }, []);
+  function withNext(path: string): string {
+    return nextParam ? `${path}?next=${encodeURIComponent(nextParam)}` : path;
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -28,12 +44,12 @@ export default function AuthForm({ mode }: { mode: 'signin' | 'signup' }) {
       if (isSignUp) {
         const { error } = await supabase.auth.signUp({ email, password });
         if (error) throw error;
-        router.push('/dashboard');
+        router.push(destination());
         router.refresh();
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        router.push('/dashboard');
+        router.push(destination());
         router.refresh();
       }
     } catch (err) {
@@ -100,14 +116,14 @@ export default function AuthForm({ mode }: { mode: 'signin' | 'signup' }) {
               {isSignUp ? (
                 <>
                   Already have an account?{' '}
-                  <Link href="/signin" className="font-medium text-primary hover:underline">
+                  <Link href={withNext('/signin')} className="font-medium text-primary hover:underline">
                     Sign in
                   </Link>
                 </>
               ) : (
                 <>
                   New here?{' '}
-                  <Link href="/signup" className="font-medium text-primary hover:underline">
+                  <Link href={withNext('/signup')} className="font-medium text-primary hover:underline">
                     Create an account
                   </Link>
                 </>

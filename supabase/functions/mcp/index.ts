@@ -9,12 +9,32 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Info, Apikey',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Info, Apikey, MCP-Protocol-Version, Mcp-Session-Id',
+  'Access-Control-Expose-Headers': 'WWW-Authenticate, Mcp-Session-Id',
 };
 
-// MCP protocol version this endpoint implements.
-const PROTOCOL_VERSION = '2024-11-05';
+// MCP protocol versions this endpoint implements. The server only uses features
+// common to both, so it answers with the client's version when it is one of these
+// and falls back to the original default otherwise (unchanged for older clients).
+const DEFAULT_PROTOCOL_VERSION = '2024-11-05';
+const SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2024-11-05'];
 const SERVER_INFO = { name: 'agent-relay', version: '1.3.0' };
+
+// Optional OAuth discovery hint. When APP_URL is set, 401 responses carry a
+// WWW-Authenticate header pointing OAuth-capable clients at the authorization
+// server. When unset, behaviour is exactly as before. Static `ar_...` bearer
+// tokens keep working either way.
+const APP_URL = (Deno.env.get('APP_URL') ?? '').trim().replace(/\/+$/, '');
+
+function unauthorized(error: string, hadToken: boolean): Response {
+  const extra: Record<string, string> = {};
+  if (APP_URL) {
+    extra['WWW-Authenticate'] =
+      `Bearer resource_metadata="${APP_URL}/.well-known/oauth-protected-resource/upstream"` +
+      (hadToken ? ', error="invalid_token"' : '');
+  }
+  return json({ error }, 401, extra);
+}
 
 // 100 requests per token per 60 seconds, enforced durably in the database.
 const RATE_LIMIT = { max: 100, windowSeconds: 60 };
@@ -24,10 +44,10 @@ const MAX_JSON_BYTES = 32768;
 
 type Json = Record<string, unknown>;
 
-function json(body: Json, status = 200): Response {
+function json(body: Json, status = 200, extraHeaders: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    headers: { ...corsHeaders, 'Content-Type': 'application/json', ...extraHeaders },
   });
 }
 
@@ -61,7 +81,7 @@ Deno.serve(async (req: Request) => {
 
     const authHeader = req.headers.get('Authorization') ?? '';
     const rawToken = authHeader.replace(/^Bearer\s+/i, '').trim();
-    if (!rawToken) return json({ error: 'missing_token' }, 401);
+    if (!rawToken) return unauthorized('missing_token', false);
 
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
@@ -72,12 +92,17 @@ Deno.serve(async (req: Request) => {
     const tokenHash = await sha256Hex(rawToken);
     const { data: tokenRow, error: tokenErr } = await supabase
       .from('agent_tokens')
-      .select('id, agent_id, workspace_id, revoked_at')
+      .select('id, agent_id, workspace_id, revoked_at, expires_at')
       .eq('token_hash', tokenHash)
       .maybeSingle();
 
-    if (tokenErr || !tokenRow) return json({ error: 'invalid_token' }, 401);
-    if (tokenRow.revoked_at) return json({ error: 'token_revoked' }, 401);
+    if (tokenErr || !tokenRow) return unauthorized('invalid_token', true);
+    if (tokenRow.revoked_at) return unauthorized('token_revoked', true);
+    // expires_at is NULL for manually generated tokens (they never expire);
+    // it is only set on short-lived OAuth access tokens.
+    if (tokenRow.expires_at && new Date(tokenRow.expires_at).getTime() <= Date.now()) {
+      return unauthorized('token_expired', true);
+    }
 
     // Durable rate limiting: atomically increment a per-minute window row.
     const windowStart = new Date(Math.floor(Date.now() / (RATE_LIMIT.windowSeconds * 1000)) * RATE_LIMIT.windowSeconds * 1000).toISOString();
@@ -118,8 +143,9 @@ Deno.serve(async (req: Request) => {
 
     // ---- MCP lifecycle -------------------------------------------------------
     if (method === 'initialize') {
+      const requested = typeof params.protocolVersion === 'string' ? params.protocolVersion : '';
       return rpcResult(id, {
-        protocolVersion: PROTOCOL_VERSION,
+        protocolVersion: SUPPORTED_PROTOCOL_VERSIONS.includes(requested) ? requested : DEFAULT_PROTOCOL_VERSION,
         capabilities: { tools: {} },
         serverInfo: SERVER_INFO,
       });

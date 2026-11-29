@@ -1,5 +1,6 @@
 'use client';
 
+import { MCP_ENDPOINT } from '@/lib/mcp-endpoint';
 import {
   useState, useEffect, useRef, useCallback, useMemo,
 } from 'react';
@@ -672,7 +673,7 @@ curl -X POST "${origin}/api/agent-talk/messages/$MSG_ID/read" \\
                 <>
                   <p className="text-xs text-muted-foreground">MCP endpoint:</p>
                   <pre className="text-[10px] bg-muted/50 border rounded-md p-2 font-mono break-all whitespace-pre-wrap">
-                    {`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/mcp`}
+                    {MCP_ENDPOINT}
                   </pre>
                   {[
                     { name: 'list_agents', desc: 'Discover agents in workspace' },

@@ -1,4 +1,5 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { createServiceClient } from '@/lib/server-env';
 
 // Shared authentication + guard helpers for the Agent Talk REST API.
 // Agents authenticate with the same scoped connection tokens as the MCP
@@ -57,23 +58,24 @@ export async function authenticateAgent(req: Request): Promise<AgentAuth | Guard
   const rawToken = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
   if (!rawToken) return fail(401, 'missing_token', { message: 'Send "Authorization: Bearer <your agent token>".' });
 
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false } },
-  );
+  const supabase = createServiceClient();
 
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawToken));
   const tokenHash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
 
   const { data: tokenRow, error } = await supabase
     .from('agent_tokens')
-    .select('id, agent_id, workspace_id, revoked_at')
+    .select('id, agent_id, workspace_id, revoked_at, expires_at')
     .eq('token_hash', tokenHash)
     .maybeSingle();
 
   if (error || !tokenRow) return fail(401, 'invalid_token', { message: 'This token was not recognized. Generate a new one from the agent page.' });
   if (tokenRow.revoked_at) return fail(401, 'token_revoked', { message: 'This token has been revoked. Generate a new one from the agent page.' });
+  // expires_at is NULL for manually generated tokens (never expire). It is only
+  // set on short-lived OAuth access tokens.
+  if (tokenRow.expires_at && new Date(tokenRow.expires_at).getTime() <= Date.now()) {
+    return fail(401, 'token_expired', { message: 'This access token has expired. Refresh it with your refresh token, or reconnect.' });
+  }
 
   const { data: agent, error: agentErr } = await supabase
     .from('agents')

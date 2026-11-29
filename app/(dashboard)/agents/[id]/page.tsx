@@ -1,5 +1,6 @@
 'use client';
 
+import { MCP_ENDPOINT } from '@/lib/mcp-endpoint';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser';
@@ -125,7 +126,7 @@ export default function AgentDetailPage() {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const skillsUrl = `${origin}/skills.md`;
   const skillsPageUrl = `${origin}/skills`;
-  const mcpUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/mcp`;
+  const mcpUrl = MCP_ENDPOINT;
   const connectPrompt = `Please read the Agent Skills guide at ${skillsUrl} (plain Markdown, readable with a simple GET) and act as my Agent Relay assistant for this workspace.
 
 My connection details:
@@ -158,7 +159,7 @@ Rules:
     {
       mcpServers: {
         'agent-relay': {
-          url: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/mcp`,
+          url: MCP_ENDPOINT,
           headers: { Authorization: 'Bearer <YOUR_AGENT_RELAY_TOKEN>' },
         },
       },
@@ -185,13 +186,13 @@ Rules:
           <div className="space-y-2">
             <p className="text-sm font-medium">Endpoint URL</p>
             <div className="flex items-center gap-2 rounded-md border bg-muted/50 p-3 font-mono text-xs break-all">
-              <span className="flex-1">{process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/mcp</span>
+              <span className="flex-1">{MCP_ENDPOINT}</span>
               <Button
                 size="icon"
                 variant="ghost"
                 className="h-6 w-6"
                 onClick={() => {
-                  navigator.clipboard.writeText(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/mcp`);
+                  navigator.clipboard.writeText(MCP_ENDPOINT);
                   toast({ title: 'Endpoint copied' });
                 }}
               >
